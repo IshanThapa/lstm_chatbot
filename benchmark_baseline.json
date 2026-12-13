@@ -1,0 +1,287 @@
+{
+  "model_path": "C:\\z\\Antigravity_Colab\\movie_chatbot_step2.pt",
+  "device": "cpu",
+  "parameters": 20627403,
+  "checkpoint_config": {
+    "vocab_size": 15647,
+    "embed_dim": 300,
+    "hidden_size": 512,
+    "num_layers": 2,
+    "dropout": 0.25,
+    "pad_idx": 0,
+    "sos_idx": 1,
+    "eos_idx": 2,
+    "unk_idx": 3,
+    "sep_idx": 4,
+    "max_len": 18,
+    "max_ctx_len": 56
+  },
+  "checkpoint_best_val_loss": 3.9736,
+  "checkpoint_best_val_ppl": 53.17,
+  "corpus_eval": {
+    "evaluated_pairs": 400,
+    "corpus_sample_loss": 3.4729,
+    "corpus_sample_ppl": 32.23,
+    "corpus_turns_gt_max_len_pct": 20.8,
+    "corpus_turns_le_3_tok_pct": 12.2
+  },
+  "decoding_benchmarks": {
+    "legacy_sample": {
+      "settings": {
+        "name": "legacy_sample",
+        "mode": "sample",
+        "min_reply_len": 1,
+        "max_reply_len": 24,
+        "length_penalty": 0.75
+      },
+      "avg_tokens": 3.9,
+      "median_tokens": 4.0,
+      "min_tokens": 2,
+      "max_tokens": 6,
+      "short_reply_le_3_pct": 30.0,
+      "distinct_1": 0.3333,
+      "distinct_2": 0.6552,
+      "avg_latency_ms": 51.7,
+      "p95_latency_ms": 66.3,
+      "top_repeated_replies": [
+        [
+          "I do not know.",
+          3
+        ],
+        [
+          "I am not.",
+          3
+        ],
+        [
+          "No.",
+          2
+        ]
+      ],
+      "sample_outputs": [
+        {
+          "prompt": "Hello, how are you doing today?",
+          "reply": "I am fine.",
+          "tokens": 4
+        },
+        {
+          "prompt": "I think we have a big problem.",
+          "reply": "You are a real.",
+          "tokens": 5
+        },
+        {
+          "prompt": "Where are we going?",
+          "reply": "I do not know.",
+          "tokens": 5
+        },
+        {
+          "prompt": "Why did you lie to me?",
+          "reply": "I did not do it.",
+          "tokens": 6
+        },
+        {
+          "prompt": "Tell me the truth.",
+          "reply": "What?",
+          "tokens": 2
+        },
+        {
+          "prompt": "What happened to the money we left in the car?",
+          "reply": "I do not know.",
+          "tokens": 5
+        }
+      ]
+    },
+    "legacy_beam": {
+      "settings": {
+        "name": "legacy_beam",
+        "mode": "beam",
+        "min_reply_len": 1,
+        "max_reply_len": 24,
+        "length_penalty": 0.75
+      },
+      "avg_tokens": 3.2,
+      "median_tokens": 2.0,
+      "min_tokens": 2,
+      "max_tokens": 5,
+      "short_reply_le_3_pct": 60.0,
+      "distinct_1": 0.1875,
+      "distinct_2": 0.2727,
+      "avg_latency_ms": 475.3,
+      "p95_latency_ms": 630.1,
+      "top_repeated_replies": [
+        [
+          "I do not know.",
+          7
+        ],
+        [
+          "What?",
+          5
+        ],
+        [
+          "No.",
+          4
+        ]
+      ],
+      "sample_outputs": [
+        {
+          "prompt": "Hello, how are you doing today?",
+          "reply": "Fine.",
+          "tokens": 2
+        },
+        {
+          "prompt": "I think we have a big problem.",
+          "reply": "What do you mean?",
+          "tokens": 5
+        },
+        {
+          "prompt": "Where are we going?",
+          "reply": "I do not know.",
+          "tokens": 5
+        },
+        {
+          "prompt": "Why did you lie to me?",
+          "reply": "I do not know.",
+          "tokens": 5
+        },
+        {
+          "prompt": "Tell me the truth.",
+          "reply": "What?",
+          "tokens": 2
+        },
+        {
+          "prompt": "What happened to the money we left in the car?",
+          "reply": "I do not know.",
+          "tokens": 5
+        }
+      ]
+    },
+    "tuned_sample": {
+      "settings": {
+        "name": "tuned_sample",
+        "mode": "sample",
+        "min_reply_len": 5,
+        "max_reply_len": 48,
+        "length_penalty": 1.1
+      },
+      "avg_tokens": 8.2,
+      "median_tokens": 8.0,
+      "min_tokens": 5,
+      "max_tokens": 14,
+      "short_reply_le_3_pct": 0.0,
+      "distinct_1": 0.3598,
+      "distinct_2": 0.7361,
+      "avg_latency_ms": 72.0,
+      "p95_latency_ms": 108.7,
+      "top_repeated_replies": [
+        [
+          "I do not know.",
+          2
+        ],
+        [
+          "I am fine. How' s this?",
+          1
+        ],
+        [
+          "I? You have got a good idea.",
+          1
+        ]
+      ],
+      "sample_outputs": [
+        {
+          "prompt": "Hello, how are you doing today?",
+          "reply": "I am fine. How' s this?",
+          "tokens": 9
+        },
+        {
+          "prompt": "I think we have a big problem.",
+          "reply": "I? You have got a good idea.",
+          "tokens": 9
+        },
+        {
+          "prompt": "Where are we going?",
+          "reply": "To the., I will find out.",
+          "tokens": 9
+        },
+        {
+          "prompt": "Why did you lie to me?",
+          "reply": "I told you, they are not.",
+          "tokens": 8
+        },
+        {
+          "prompt": "Tell me the truth.",
+          "reply": "I do not know.",
+          "tokens": 5
+        },
+        {
+          "prompt": "What happened to the money we left in the car?",
+          "reply": "I. It is a",
+          "tokens": 5
+        }
+      ]
+    },
+    "tuned_beam": {
+      "settings": {
+        "name": "tuned_beam",
+        "mode": "beam",
+        "min_reply_len": 5,
+        "max_reply_len": 48,
+        "length_penalty": 1.1
+      },
+      "avg_tokens": 7.25,
+      "median_tokens": 5.5,
+      "min_tokens": 5,
+      "max_tokens": 16,
+      "short_reply_le_3_pct": 0.0,
+      "distinct_1": 0.2414,
+      "distinct_2": 0.432,
+      "avg_latency_ms": 806.7,
+      "p95_latency_ms": 895.3,
+      "top_repeated_replies": [
+        [
+          "I do not know.",
+          6
+        ],
+        [
+          "What? You mean?",
+          3
+        ],
+        [
+          "Fine. I am fine.",
+          1
+        ]
+      ],
+      "sample_outputs": [
+        {
+          "prompt": "Hello, how are you doing today?",
+          "reply": "Fine. I am fine.",
+          "tokens": 6
+        },
+        {
+          "prompt": "I think we have a big problem.",
+          "reply": "What do you mean?",
+          "tokens": 5
+        },
+        {
+          "prompt": "Where are we going?",
+          "reply": "I do not know.",
+          "tokens": 5
+        },
+        {
+          "prompt": "Why did you lie to me?",
+          "reply": "I do not know.",
+          "tokens": 5
+        },
+        {
+          "prompt": "Tell me the truth.",
+          "reply": "I do not know what you are talking about.",
+          "tokens": 10
+        },
+        {
+          "prompt": "What happened to the money we left in the car?",
+          "reply": "I do not know.",
+          "tokens": 5
+        }
+      ]
+    }
+  },
+  "bm25_benchmark": null
+}
