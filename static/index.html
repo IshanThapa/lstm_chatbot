@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CineBot — Multi-Turn LSTM Movie Chatbot</title>
+  <title>CineCritique — Movie Critic Chatbot (Langfuse + BM25 + LSTM)</title>
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
@@ -13,8 +13,8 @@
       <div class="brand">
         <div class="brand-icon" aria-hidden="true">🎬</div>
         <div>
-          <h1>CineBot</h1>
-          <p class="subtitle">Multi-Turn BiLSTM + Luong Attention · Cornell Movie-Dialogs</p>
+          <h1>CineCritique</h1>
+          <p class="subtitle">Movie Critic Persona · Langfuse Prompt Versioning + BM25 + BiLSTM</p>
         </div>
       </div>
 
@@ -48,25 +48,25 @@
       <!-- Chat Column -->
       <section class="chat-panel">
         <div id="messages" class="messages">
-          <div id="empty-state" class="empty-state">
-            <div class="empty-badge">Step 2 Champion · Val PPL 33.31</div>
-            <h2>Start a movie scene</h2>
+        <div id="empty-state" class="empty-state">
+            <div class="empty-badge">Langfuse Prompt Versioning · Movie Critic</div>
+            <h2>Ask the Movie Critic</h2>
             <p>
-              CineBot remembers up to your last <strong>3 conversation turns</strong> using
-              <code>&lt;SEP&gt;</code> context encoding and decodes with <strong>Top-k / Top-p</strong> sampling by default.
+              CineCritique knows movie characters, arcs, and subtext—driven by <strong>Langfuse versioned prompts</strong>,
+              grounded with <strong>BM25 semantic chunks</strong>, and backed by your <strong>BiLSTM</strong> model.
             </p>
             <div class="starter-grid">
-              <button class="starter-chip" data-prompt="Hello, how are you doing today?">
-                "Hello, how are you doing today?"
+              <button class="starter-chip" data-prompt="Analyze Travis Bickle's transformation in Taxi Driver.">
+                "Analyze Travis Bickle's transformation in Taxi Driver."
+              </button>
+              <button class="starter-chip" data-prompt="Why is Hannibal Lecter such an unforgettable screen villain?">
+                "Why is Hannibal Lecter such an unforgettable screen villain?"
+              </button>
+              <button class="starter-chip" data-prompt="Compare Michael Corleone's moral arc across The Godfather I and II.">
+                "Compare Michael Corleone's moral arc across The Godfather."
               </button>
               <button class="starter-chip" data-prompt="I think we have a big problem.">
                 "I think we have a big problem."
-              </button>
-              <button class="starter-chip" data-prompt="Where are we going?">
-                "Where are we going?"
-              </button>
-              <button class="starter-chip" data-prompt="Why did you lie to me?">
-                "Why did you lie to me?"
               </button>
               <button class="starter-chip" data-prompt="Tell me the truth.">
                 "Tell me the truth."
@@ -105,11 +105,28 @@
 
         <div class="control-group">
           <label class="control-label">Response Strategy</label>
-          <div class="segmented" id="strategy-segmented">
-            <button type="button" class="seg-btn active" data-strategy="hybrid">Hybrid</button>
+          <div class="segmented segmented-4" id="strategy-segmented">
+            <button type="button" class="seg-btn active" data-strategy="critic">Critic</button>
+            <button type="button" class="seg-btn" data-strategy="hybrid">Hybrid</button>
             <button type="button" class="seg-btn" data-strategy="bm25">BM25</button>
             <button type="button" class="seg-btn" data-strategy="lstm">LSTM</button>
           </div>
+        </div>
+
+        <div id="prompt-controls" class="control-group">
+          <div class="control-row">
+            <label for="prompt-label">Langfuse Prompt Label</label>
+            <span id="prompt-version-badge" class="val-badge">auto</span>
+          </div>
+          <div class="prompt-row">
+            <select id="prompt-label" class="select-input">
+              <option value="production" selected>production</option>
+              <option value="staging">staging</option>
+              <option value="latest">latest</option>
+            </select>
+            <input id="prompt-version" class="num-input" type="number" min="1" placeholder="v# (auto)" title="Optional pinned Langfuse prompt version" />
+          </div>
+          <input id="colab-llm-url" class="text-input" type="url" placeholder="Colab LLM URL (https://...trycloudflare.com)" title="Paste tunnel URL from Colab small-LLM cell" />
         </div>
 
         <div class="control-group" id="decoding-group">
@@ -218,8 +235,9 @@
         <div class="model-card">
           <h3>Architecture Summary</h3>
           <ul>
-            <li><span>Engine</span><strong>BM25 + BiLSTM</strong></li>
-            <li><span>Embeddings</span><strong>GloVe-300d (Tied)</strong></li>
+            <li><span>Engine</span><strong>Langfuse + BM25 + BiLSTM</strong></li>
+            <li><span>Langfuse Prompt</span><strong id="meta-prompt">—</strong></li>
+            <li><span>LLM Backend</span><strong id="meta-llm">—</strong></li>
             <li><span>Semantic Chunks</span><strong id="meta-chunks">—</strong></li>
             <li><span>Avg Chunk Size</span><strong id="meta-chunk-len">—</strong></li>
             <li><span>Vocabulary</span><strong id="meta-vocab">—</strong></li>

@@ -4,3 +4,6 @@ pydantic>=2.10.0
 torch>=2.2.0
 numpy>=1.26.0
 rank-bm25>=0.2.2
+langfuse>=3.0.0
+python-dotenv>=1.0.0
+google-genai>=1.0.0

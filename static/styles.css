@@ -507,6 +507,36 @@ input[type="range"] {
   gap: 4px;
 }
 
+.segmented-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.prompt-row {
+  display: grid;
+  grid-template-columns: 1fr 84px;
+  gap: 6px;
+}
+
+.select-input,
+.num-input,
+.text-input {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  padding: 6px 8px;
+  font-size: 0.8rem;
+  font-family: inherit;
+  outline: none;
+  width: 100%;
+}
+
+.select-input:focus,
+.num-input:focus,
+.text-input:focus {
+  border-color: var(--accent);
+}
+
 .seg-btn {
   background: transparent;
   border: none;

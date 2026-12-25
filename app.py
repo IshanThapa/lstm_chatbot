@@ -1,4 +1,4 @@
-"""FastAPI server running locally with Colab-trained LSTM + BM25 semantic chunk index."""
+"""FastAPI server for the Langfuse-versioned Movie Critic + BM25 + BiLSTM Chatbot."""
 
 from __future__ import annotations
 
@@ -8,15 +8,20 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
+from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from bm25_searcher import BM25Searcher
+from critic_engine import CriticEngine
 from model import ChatbotEngine, normalize_text
+from prompt_manager import PromptManager
 
 BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env")
+
 STATIC_DIR = BASE_DIR / "static"
 DEFAULT_MODEL_PATH = Path(os.environ.get("CHATBOT_MODEL_PATH", BASE_DIR / "movie_chatbot_step2.pt"))
 
@@ -29,24 +34,31 @@ BM25_CANDIDATE_PATHS = (
 
 engine = ChatbotEngine(DEFAULT_MODEL_PATH)
 searcher = BM25Searcher(BM25_CANDIDATE_PATHS)
+prompt_manager = PromptManager()
+critic_engine = CriticEngine(prompt_manager=prompt_manager, chatbot_engine=engine)
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    load_dotenv(BASE_DIR / ".env", override=False)
     engine.load()
     searcher.load_cache()
+    prompt_manager.inspect_prompt()
     yield
 
 
-app = FastAPI(title="Movie Chatbot API", version="2.0.0", lifespan=lifespan)
+app = FastAPI(title="CineCritique Movie Chatbot API", version="3.0.0", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=500)
     history: list[str] = Field(default_factory=list, description="Previous turns in chronological order")
-    strategy: Literal["hybrid", "bm25", "lstm"] = "hybrid"
+    strategy: Literal["critic", "hybrid", "bm25", "lstm"] = "critic"
     mode: Literal["sample", "beam", "greedy"] = "sample"
+    prompt_label: str = Field(default="production", min_length=1, max_length=64)
+    prompt_version: int | None = Field(default=None, ge=1)
+    colab_llm_url: str | None = Field(default=None, max_length=300)
     max_turns: int = Field(default=3, ge=1, le=5)
     min_reply_len: int = Field(default=5, ge=1, le=20)
     max_reply_len: int = Field(default=48, ge=8, le=100)
@@ -68,6 +80,7 @@ class SearchRequest(BaseModel):
 
 
 def _health_payload() -> dict:
+    resolved = prompt_manager.last_resolved or prompt_manager.resolve_prompt()
     return {
         "status": "ok",
         "model_loaded": engine.is_loaded,
@@ -82,7 +95,17 @@ def _health_payload() -> dict:
         "bm25_chunks": len(searcher.chunks),
         "avg_chunk_tokens": round(searcher.avg_chunk_tokens, 1),
         "embed_backend": searcher.embed_backend or None,
-        "error": engine.load_error or searcher.load_error,
+        "langfuse_connected": prompt_manager.is_connected,
+        "active_prompt_name": resolved.name,
+        "active_prompt_version": resolved.version,
+        "active_prompt_label": resolved.label,
+        "active_prompt_source": resolved.source,
+        "llm_configured": critic_engine.llm_configured,
+        "colab_llm_url": critic_engine.colab_llm_url,
+        "llm_model": os.environ.get("COLAB_LLM_MODEL", resolved.config.get("colab_model"))
+        if critic_engine.colab_llm_url
+        else resolved.config.get("model"),
+        "error": engine.load_error or searcher.load_error or prompt_manager.init_error,
     }
 
 
@@ -98,9 +121,28 @@ async def health():
 
 @app.post("/api/reload")
 async def reload_model():
+    load_dotenv(BASE_DIR / ".env", override=True)
     engine.load()
     searcher.load_cache()
+    prompt_manager.reset_client()
+    prompt_manager.inspect_prompt()
     return _health_payload()
+
+
+@app.get("/api/prompts")
+async def inspect_prompts(
+    label: str = Query("production", min_length=1, max_length=64),
+    version: int | None = Query(None, ge=1),
+):
+    return prompt_manager.inspect_prompt(label=label, version=version)
+
+
+@app.post("/api/prompts/seed")
+async def seed_prompts():
+    try:
+        return prompt_manager.seed_versions()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
 
 
 @app.get("/api/search")
@@ -142,12 +184,30 @@ async def search_post(req: SearchRequest):
 async def chat(req: ChatRequest):
     t0 = time.perf_counter()
     hits = []
-    if req.strategy in ("hybrid", "bm25") and searcher.is_ready:
+    if req.strategy in ("critic", "hybrid", "bm25") and searcher.is_ready:
         hits = searcher.search(
             req.message,
             history=req.history[-max(req.max_turns - 1, 0) :] if req.max_turns > 1 else [],
             top_k=req.top_k_chunks,
             min_reply_tokens=req.min_reply_len,
+        )
+
+    if req.strategy == "critic":
+        if not engine.is_loaded:
+            engine.load()
+        if req.colab_llm_url:
+            critic_engine.runtime_colab_url = req.colab_llm_url.strip()
+        return critic_engine.generate(
+            message=req.message,
+            history=req.history,
+            hits=hits,
+            prompt_label=req.prompt_label,
+            prompt_version=req.prompt_version,
+            colab_llm_url=req.colab_llm_url,
+            max_turns=req.max_turns,
+            min_reply_len=req.min_reply_len,
+            max_reply_len=req.max_reply_len,
+            mode=req.mode,
         )
 
     top_hit = hits[0] if hits else None
