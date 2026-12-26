@@ -11,7 +11,7 @@ RUN pip install --no-cache-dir "torch>=2.2.0" --index-url https://download.pytor
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY app.py model.py bm25_searcher.py prompt_manager.py critic_engine.py seed_prompts.py ./
+COPY app.py artifact_loader.py model.py bm25_searcher.py prompt_manager.py critic_engine.py seed_prompts.py ./
 COPY static ./static
 
 EXPOSE 8000

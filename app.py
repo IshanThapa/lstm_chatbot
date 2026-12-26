@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from artifact_loader import ArtifactDownloader
 from bm25_searcher import BM25Searcher
 from critic_engine import CriticEngine
 from model import ChatbotEngine, normalize_text
@@ -36,13 +37,29 @@ engine = ChatbotEngine(DEFAULT_MODEL_PATH)
 searcher = BM25Searcher(BM25_CANDIDATE_PATHS)
 prompt_manager = PromptManager()
 critic_engine = CriticEngine(prompt_manager=prompt_manager, chatbot_engine=engine)
+downloader = ArtifactDownloader()
+
+
+def _load_local_artifacts() -> None:
+    engine.load()
+    searcher.load_cache()
+
+
+def _trigger_remote_downloads() -> bool:
+    return downloader.start_background(
+        model_url=os.environ.get("MODEL_DOWNLOAD_URL"),
+        model_dest=DEFAULT_MODEL_PATH,
+        bm25_url=os.environ.get("BM25_DOWNLOAD_URL"),
+        bm25_dest=BM25_CANDIDATE_PATHS[0],
+        on_complete=_load_local_artifacts,
+    )
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     load_dotenv(BASE_DIR / ".env", override=False)
-    engine.load()
-    searcher.load_cache()
+    _load_local_artifacts()
+    _trigger_remote_downloads()
     prompt_manager.inspect_prompt()
     yield
 
@@ -105,7 +122,11 @@ def _health_payload() -> dict:
         "llm_model": os.environ.get("COLAB_LLM_MODEL", resolved.config.get("colab_model"))
         if critic_engine.colab_llm_url
         else resolved.config.get("model"),
-        "error": engine.load_error or searcher.load_error or prompt_manager.init_error,
+        "artifact_download_status": downloader.status,
+        "artifact_download_error": downloader.error,
+        "model_download_configured": bool((os.environ.get("MODEL_DOWNLOAD_URL") or "").strip()),
+        "bm25_download_configured": bool((os.environ.get("BM25_DOWNLOAD_URL") or "").strip()),
+        "error": downloader.error or engine.load_error or searcher.load_error or prompt_manager.init_error,
     }
 
 
@@ -122,8 +143,8 @@ async def health():
 @app.post("/api/reload")
 async def reload_model():
     load_dotenv(BASE_DIR / ".env", override=True)
-    engine.load()
-    searcher.load_cache()
+    _load_local_artifacts()
+    _trigger_remote_downloads()
     prompt_manager.reset_client()
     prompt_manager.inspect_prompt()
     return _health_payload()
@@ -240,10 +261,16 @@ async def chat(req: ChatRequest):
         )
 
     if not engine.is_loaded and not engine.load():
-        raise HTTPException(
-            status_code=503,
-            detail=f"Model not loaded yet. Place movie_chatbot_step2.pt in {engine.model_path.parent} and click Reload Model.",
-        )
+        if downloader.status == "downloading":
+            detail = "Model checkpoint is downloading in the background. Please wait a few seconds and retry."
+        elif (os.environ.get("MODEL_DOWNLOAD_URL") or "").strip():
+            detail = f"Model not loaded yet ({downloader.error or engine.load_error}). Click Reload Model to retry download."
+        else:
+            detail = (
+                "LSTM checkpoint (movie_chatbot_step2.pt) is not available on this server. "
+                "Use Critic mode with a Colab LLM URL or API key, or set MODEL_DOWNLOAD_URL in environment variables."
+            )
+        raise HTTPException(status_code=503, detail=detail)
 
     turns = [*req.history, req.message]
     res = engine.generate(

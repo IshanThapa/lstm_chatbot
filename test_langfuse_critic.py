@@ -12,6 +12,7 @@ from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
 
+from artifact_loader import download_if_missing
 from bm25_searcher import BM25Searcher, SearchHit, bm25_tokenize
 from critic_engine import CriticEngine
 from model import ChatbotEngine
@@ -281,6 +282,49 @@ class TestCriticEngineAndFastAPI(unittest.TestCase):
                     self.assertEqual(colab_res["llm_model"], "Qwen/Qwen2.5-3B-Instruct")
                     self.assertIn("Travis Bickle", colab_res["reply"])
                     self.assertEqual(mock_colab.call_args.kwargs["base_url"], "https://demo-tunnel.trycloudflare.com")
+
+
+class TestArtifactLoaderAndCloudFallback(unittest.TestCase):
+    def test_download_if_missing_atomic_and_skip_existing(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            dest = Path(tmpdir) / "model.pt"
+
+            fake_resp = MagicMock()
+            fake_resp.raise_for_status = MagicMock()
+            fake_resp.iter_bytes.return_value = [b"chunk1", b"chunk2"]
+
+            @contextmanager
+            def fake_stream(_method, _url, **_kwargs):
+                yield fake_resp
+
+            with patch("artifact_loader.httpx.stream", side_effect=fake_stream):
+                ok, err = download_if_missing("https://example.com/model.pt", dest)
+                self.assertTrue(ok)
+                self.assertIsNone(err)
+                self.assertEqual(dest.read_bytes(), b"chunk1chunk2")
+                self.assertFalse(dest.with_suffix(".pt.part").exists())
+
+            with patch("artifact_loader.httpx.stream") as mock_stream:
+                ok2, err2 = download_if_missing("https://example.com/model.pt", dest)
+                self.assertTrue(ok2)
+                self.assertIsNone(err2)
+                mock_stream.assert_not_called()
+
+    def test_lstm_503_message_when_missing_in_cloud(self):
+        import app as app_mod
+
+        orig_engine = app_mod.engine
+        try:
+            app_mod.engine = ChatbotEngine("nonexistent_cloud_model.pt")
+            with patch.dict(os.environ, {"MODEL_DOWNLOAD_URL": ""}, clear=False):
+                with TestClient(app_mod.app) as client:
+                    health = client.get("/api/health").json()
+                    self.assertIn("artifact_download_status", health)
+                    res = client.post("/api/chat", json={"message": "Hello", "strategy": "lstm"})
+                    self.assertEqual(res.status_code, 503)
+                    self.assertIn("MODEL_DOWNLOAD_URL", res.json()["detail"])
+        finally:
+            app_mod.engine = orig_engine
 
 
 if __name__ == "__main__":

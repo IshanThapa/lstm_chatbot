@@ -8,6 +8,8 @@ const clearBtn = document.getElementById("clear-btn");
 const statusPill = document.getElementById("status-pill");
 const statusText = document.getElementById("status-text");
 const missingBanner = document.getElementById("missing-banner");
+const missingBannerTitle = document.getElementById("missing-banner-title");
+const missingBannerDesc = document.getElementById("missing-banner-desc");
 const expectedPathEl = document.getElementById("expected-path");
 const contextIndicator = document.getElementById("context-indicator");
 const modeIndicator = document.getElementById("mode-indicator");
@@ -143,7 +145,13 @@ async function refreshHealth(endpoint = "/api/health", method = "GET") {
     }
 
     statusPill.classList.remove("status-loading", "status-ready", "status-missing", "status-error");
-    if (data.model_loaded || data.bm25_ready || data.llm_configured) {
+    if (data.artifact_download_status === "downloading") {
+      statusPill.classList.add("status-loading");
+      statusText.textContent = "Downloading model…";
+      missingBannerTitle.textContent = "Downloading model artifacts…";
+      missingBanner.classList.remove("hidden");
+      setTimeout(() => refreshHealth(), 3000);
+    } else if (data.model_loaded || data.bm25_ready || data.llm_configured) {
       statusPill.classList.add("status-ready");
       const lfLabel = data.langfuse_connected ? "Langfuse" : "Local Prompt";
       const llmLabel = data.llm_configured ? "Critic LLM" : (data.model_loaded ? data.device.toUpperCase() : "Fallback");
@@ -155,7 +163,8 @@ async function refreshHealth(endpoint = "/api/health", method = "GET") {
       }
     } else {
       statusPill.classList.add("status-missing");
-      statusText.textContent = "Model Missing";
+      statusText.textContent = "Setup Required";
+      missingBannerTitle.textContent = "No LLM or local checkpoint active.";
       missingBanner.classList.remove("hidden");
       metaVocab.textContent = "Not loaded";
     }
