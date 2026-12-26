@@ -152,11 +152,16 @@ class CriticEngine:
 
     def _invoke_llm(self, resolved: ResolvedPrompt, colab_url_override: str | None = None) -> tuple[str, dict[str, int], str]:
         provider = str(resolved.config.get("provider", "")).lower()
+        explicit_override = bool(colab_url_override and colab_url_override.strip())
         effective_colab = (colab_url_override or "").strip().rstrip("/") or self.colab_llm_url
 
-        if provider in ("colab", "colab_llm") or (effective_colab and provider != "gemini" and provider != "openai"):
-            if not effective_colab:
-                raise RuntimeError("COLAB_LLM_URL is not configured.")
+        use_colab = bool(effective_colab) and (
+            explicit_override
+            or provider in ("colab", "colab_llm", "auto", "")
+            or (provider == "gemini" and not self.has_gemini_key)
+            or (provider == "openai" and not self.has_openai_key)
+        )
+        if use_colab and effective_colab:
             colab_model = os.environ.get("COLAB_LLM_MODEL") or str(resolved.config.get("colab_model", "Qwen/Qwen2.5-3B-Instruct"))
             cfg = {**resolved.config, "model": colab_model}
             return self._call_openai_compatible(
